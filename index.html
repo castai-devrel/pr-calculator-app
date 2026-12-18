@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost per PR shipped to prod calculator</title>
+<style>
+  .cpr {
+    --cpr-bg: #ffffff;
+    --cpr-surface: #f7f7f8;
+    --cpr-border: #e3e3e6;
+    --cpr-text: #17171c;
+    --cpr-muted: #6b6b76;
+    --cpr-accent: #1f6feb;
+    --cpr-accent-soft: #e8f0fe;
+    --cpr-radius: 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--cpr-text);
+    background: var(--cpr-bg);
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 24px 20px;
+    line-height: 1.45;
+    box-sizing: border-box;
+  }
+  .cpr *, .cpr *::before, .cpr *::after { box-sizing: inherit; }
+  .cpr h2 { font-size: 1.5rem; margin: 0 0 6px; }
+  .cpr h3 { font-size: 1rem; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--cpr-muted); }
+  .cpr p.cpr-intro { margin: 0 0 20px; color: var(--cpr-muted); font-size: .95rem; }
+  .cpr .cpr-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cpr button {
+    font: inherit; font-size: .9rem; cursor: pointer;
+    padding: 8px 14px; border-radius: 8px;
+    border: 1px solid var(--cpr-border); background: var(--cpr-bg); color: var(--cpr-text);
+  }
+  .cpr button:hover { background: var(--cpr-surface); }
+  .cpr .cpr-section {
+    border: 1px solid var(--cpr-border); border-radius: var(--cpr-radius);
+    padding: 18px; margin-bottom: 16px; background: var(--cpr-bg);
+  }
+  .cpr .cpr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px; }
+  .cpr label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px; }
+  .cpr .cpr-field small { display: block; color: var(--cpr-muted); font-size: .8rem; margin-top: 4px; }
+  .cpr .cpr-input { position: relative; }
+  .cpr .cpr-input span {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    color: var(--cpr-muted); font-size: .9rem; pointer-events: none;
+  }
+  .cpr .cpr-input span.pre { left: 10px; }
+  .cpr .cpr-input span.post { right: 10px; }
+  .cpr input, .cpr select {
+    width: 100%; font: inherit; font-size: .95rem;
+    padding: 8px 10px; border: 1px solid var(--cpr-border); border-radius: 8px;
+    background: var(--cpr-bg); color: var(--cpr-text);
+  }
+  .cpr .cpr-input input.has-pre { padding-left: 24px; }
+  .cpr .cpr-input input.has-post { padding-right: 48px; }
+  .cpr input:focus, .cpr select:focus { outline: 2px solid var(--cpr-accent); outline-offset: -1px; border-color: transparent; }
+  .cpr .cpr-results { background: var(--cpr-surface); }
+  .cpr .cpr-headline {
+    background: var(--cpr-accent-soft); border-radius: 8px; padding: 16px; margin-bottom: 16px;
+  }
+  .cpr .cpr-headline .cpr-label { font-weight: 600; }
+  .cpr .cpr-headline .cpr-value { font-size: 2rem; font-weight: 700; color: var(--cpr-accent); }
+  .cpr .cpr-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .cpr .cpr-stat { background: var(--cpr-bg); border: 1px solid var(--cpr-border); border-radius: 8px; padding: 12px; }
+  .cpr .cpr-stat .cpr-label { font-size: .85rem; color: var(--cpr-muted); }
+  .cpr .cpr-stat .cpr-value { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+  .cpr .cpr-msg { font-size: .85rem; color: var(--cpr-muted); margin-top: 12px; }
+  .cpr details { margin-top: 16px; font-size: .9rem; }
+  .cpr details summary { cursor: pointer; font-weight: 600; }
+  .cpr details ul { padding-left: 20px; }
+  .cpr .cpr-footer { font-size: .8rem; color: var(--cpr-muted); margin-top: 12px; }
+</style>
+</head>
+<body style="margin:0">
+
+<div class="cpr" id="cpr">
+  <h2>Cost per PR shipped to prod calculator</h2>
+  <p class="cpr-intro">Everything spent on AI-assisted coding work in a period, including failed attempts, retries and human effort, divided by the pull requests that passed CI/CD, acceptance and quality checks and reached production in that period. Compare vendors within one parent-task size.</p>
+
+  <div class="cpr-toolbar">
+    <button type="button" data-action="example">Load example</button>
+    <button type="button" data-action="reset">Clear</button>
+  </div>
+
+  <div class="cpr-section">
+    <h3>Scope</h3>
+    <div class="cpr-grid">
+      <div class="cpr-field">
+        <label for="cpr-size">Parent-task size</label>
+        <select id="cpr-size">
+          <option value="">Choose…</option>
+          <option>S</option><option>M</option><option>L</option><option>XL</option>
+        </select>
+        <small>Set before the work starts, or after the fact for a first baseline. One calculation per size.</small>
+      </div>
+      <div class="cpr-field">
+        <label for="cpr-period">Period</label>
+        <input id="cpr-period" type="text" placeholder="e.g. one month">
+        <small>The reporting period these numbers cover.</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="cpr-section">
+    <h3>Tool cost</h3>
+    <div class="cpr-grid" id="cpr-tool"></div>
+  </div>
+
+  <div class="cpr-section">
+    <h3>Human effort</h3>
+    <div class="cpr-grid" id="cpr-human"></div>
+  </div>
+
+  <div class="cpr-section">
+    <h3>Delivery counts</h3>
+    <div class="cpr-grid" id="cpr-counts"></div>
+  </div>
+
+  <div class="cpr-section cpr-results" aria-live="polite">
+    <h3>Results</h3>
+    <div class="cpr-headline">
+      <div class="cpr-label">Cost per PR shipped to prod</div>
+      <div class="cpr-value" id="r-perpr">—</div>
+    </div>
+    <div class="cpr-rows">
+      <div class="cpr-stat"><div class="cpr-label">Cost per completed parent task</div><div class="cpr-value" id="r-pertask">—</div></div>
+      <div class="cpr-stat"><div class="cpr-label">Share of parent tasks completed</div><div class="cpr-value" id="r-share">—</div></div>
+      <div class="cpr-stat"><div class="cpr-label">Tool cost</div><div class="cpr-value" id="r-tool">—</div></div>
+      <div class="cpr-stat"><div class="cpr-label">Human effort cost</div><div class="cpr-value" id="r-human">—</div></div>
+      <div class="cpr-stat"><div class="cpr-label">Total cost</div><div class="cpr-value" id="r-total">—</div></div>
+    </div>
+    <div class="cpr-msg" id="r-msg"></div>
+
+    <details>
+      <summary>Formulas</summary>
+      <ul>
+        <li>Tool cost = seats and platform fees + usage + models + hosting + failed attempts and retries not in usage</li>
+        <li>Human effort cost = (human effort hours + rework hours) × engineer hourly cost</li>
+        <li>Total cost = tool cost + human effort cost</li>
+        <li>Cost per PR shipped to prod = total cost ÷ PRs shipped to prod</li>
+        <li>Cost per completed parent task = total cost ÷ parent tasks completed</li>
+        <li>Share of parent tasks completed = parent tasks completed ÷ parent tasks assigned</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Counting rules</summary>
+      <ul>
+        <li>Merged is not shipped. Count a PR only when it passed CI/CD, acceptance and quality checks and reached production.</li>
+        <li>Failed attempts stay in the cost. Take usage for the whole period, not only for runs that produced a PR.</li>
+        <li>Human effort is measured, not guessed. Include the time spent on PRs that never shipped.</li>
+        <li>Compare within one parent-task size.</li>
+        <li>Keep the cost per completed parent task and the share of parent tasks completed next to the cost per PR shipped to prod.</li>
+        <li>Use the terms you can actually get: contract prices at your seat count, not pilot pricing.</li>
+        <li>Keep DORA's five delivery metrics beside the number: change lead time, deployment frequency, change fail rate, failed deployment recovery time and deployment rework rate.</li>
+        <li>Account for work that crosses reporting periods.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="cpr-footer">Version 1.0 · Dec 15, 2026 · Published by Kimchi.dev. The example numbers are illustrative and describe no vendor.</div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('cpr');
+
+  var FIELDS = {
+    tool: [
+      { id: 'seats', label: 'Seats and platform fees', unit: '$', help: 'From the contract, at the terms you can actually get.' },
+      { id: 'usage', label: 'Usage: tokens, requests, credits', unit: '$', help: 'Only usage you pay for on top of the seat fee, from the invoice or your request logs.' },
+      { id: 'models', label: "Models outside the vendor's price", unit: '$', help: "From the model provider's invoice." },
+      { id: 'hosting', label: 'Hosting, if you run models yourself', unit: '$', help: 'From your cloud bill: GPUs, storage, network.' },
+      { id: 'retries', label: 'Failed attempts and retries not in usage', unit: '$', help: 'Only if your usage line covers just the runs that produced a PR. Otherwise 0.' }
+    ],
+    human: [
+      { id: 'hours', label: 'Human effort hours', unit: 'hrs', help: 'Planning, prompting, steering the agent, manual coding and review, including PRs that never shipped.' },
+      { id: 'rework', label: 'Rework hours after review', unit: 'hrs', help: 'From time tracking or the same sample, plus the PR history.' },
+      { id: 'rate', label: 'Engineer hourly cost', unit: '$', help: 'Your engineering cost per hour.' }
+    ],
+    counts: [
+      { id: 'prs', label: 'PRs shipped to prod', help: 'Passed CI/CD, acceptance and quality checks, reached production, not reverted within the agreed window.' },
+      { id: 'assigned', label: 'Parent tasks assigned', help: 'Epics or Jira issues, not their subtasks.' },
+      { id: 'completed', label: 'Parent tasks completed', help: 'From your ticketing system.' }
+    ]
+  };
+
+  var EXAMPLE = {
+    size: 'M', period: 'one month',
+    seats: 2000, usage: 18000, models: 0, hosting: 0, retries: 0,
+    hours: 480, rework: 0, rate: 90,
+    prs: 400, assigned: '', completed: ''
+  };
+
+  function buildField(f) {
+    var pre = f.unit === '$' ? '<span class="pre">$</span>' : '';
+    var post = f.unit === 'hrs' ? '<span class="post">hrs</span>' : '';
+    var cls = (pre ? 'has-pre ' : '') + (post ? 'has-post' : '');
+    return '<div class="cpr-field">' +
+      '<label for="cpr-' + f.id + '">' + f.label + '</label>' +
+      '<div class="cpr-input">' + pre +
+      '<input id="cpr-' + f.id + '" class="' + cls + '" type="number" min="0" step="any" inputmode="decimal">' +
+      post + '</div>' +
+      '<small>' + f.help + '</small></div>';
+  }
+
+  ['tool', 'human', 'counts'].forEach(function (group) {
+    document.getElementById('cpr-' + group).innerHTML = FIELDS[group].map(buildField).join('');
+  });
+
+  function el(id) { return document.getElementById('cpr-' + id); }
+  function val(id) {
+    var v = el(id).value.trim();
+    return v === '' ? null : Number(v);
+  }
+  function anyBlank(ids) { return ids.some(function (id) { return val(id) === null; }); }
+
+  var money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+  var pct = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+  function show(id, v, fmt) { document.getElementById(id).textContent = v === null ? '—' : fmt.format(v); }
+
+  var COST_IDS = ['seats', 'usage', 'models', 'hosting', 'retries'];
+  var HUMAN_IDS = ['hours', 'rework', 'rate'];
+
+  function calc() {
+    // Same rules as the spreadsheet: a blank line is never counted as zero.
+    var tool = anyBlank(COST_IDS) ? null : COST_IDS.reduce(function (s, id) { return s + val(id); }, 0);
+    var human = anyBlank(HUMAN_IDS) ? null : (val('hours') + val('rework')) * val('rate');
+    var total = (tool === null || human === null) ? null : tool + human;
+    var prs = val('prs'), assigned = val('assigned'), completed = val('completed');
+
+    var perPr = (total !== null && prs > 0) ? total / prs : null;
+    var perTask = (total !== null && completed > 0) ? total / completed : null;
+    var share = (assigned > 0 && completed !== null) ? completed / assigned : null;
+
+    show('r-tool', tool, money);
+    show('r-human', human, money);
+    show('r-total', total, money);
+    show('r-perpr', perPr, money);
+    show('r-pertask', perTask, money);
+    show('r-share', share, pct);
+
+    var msg = '';
+    if (total === null) {
+      msg = 'Cost results appear once every cost line, both hours lines and the hourly cost are filled in. Write 0 in any line that doesn\u2019t apply.';
+    } else if (perPr === null) {
+      msg = 'Add the number of PRs shipped to prod to see the cost per PR.';
+    }
+    document.getElementById('r-msg').textContent = msg;
+    notifyHeight();
+  }
+
+  function fill(data) {
+    el('size').value = data.size || '';
+    el('period').value = data.period || '';
+    Object.keys(FIELDS).forEach(function (g) {
+      FIELDS[g].forEach(function (f) { el(f.id).value = data[f.id] === undefined ? '' : data[f.id]; });
+    });
+    calc();
+  }
+
+  root.addEventListener('input', calc);
+  root.addEventListener('click', function (e) {
+    var a = e.target.getAttribute('data-action');
+    if (a === 'example') fill(EXAMPLE);
+    if (a === 'reset') fill({});
+  });
+
+  // Lets a parent page resize the iframe to fit the calculator.
+  function notifyHeight() {
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'cpr-height', height: document.documentElement.scrollHeight }, '*');
+    }
+  }
+  window.addEventListener('resize', notifyHeight);
+  root.addEventListener('toggle', notifyHeight, true);
+
+  calc();
+})();
+</script>
+</body>
+</html>
